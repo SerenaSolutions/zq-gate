@@ -16,6 +16,12 @@ sys.path.insert(0, HERE if os.path.basename(HERE)=="src" else HERE)
 
 MODE = (os.environ.get("ZQG_MODE") or "all").strip().lower()
 FAILED = []
+MODOS = ("all", "battery", "verify-receipts")
+
+if MODE not in MODOS:
+    print(f"[FAIL] modo desconhecido: {MODE!r} (validos: {', '.join(MODOS)})")
+    print("ZQ-GATE: FAIL — 1 failure(s). Nothing passes silently.")
+    sys.exit(1)
 
 
 from zyql_quantum_gate import ZYQLQuantumGate, ghz_integrity
@@ -74,7 +80,9 @@ def verify_receipt(path):
 def run_verify():
     print("== ZQ-GATE receipt verification (Z-QEA, SHA3-256) ==")
     root = os.path.join(HERE, "..")
-    paths = sorted(glob.glob(os.path.join(root, "experiments", "**", "*.json"), recursive=True))
+    paths = []
+    for pasta in ("poc", "experiments"):
+        paths.extend(sorted(glob.glob(os.path.join(root, pasta, "**", "*.json"), recursive=True)))
     sealed = [p for p in paths if "job_meta" not in os.path.basename(p)]
     any_sealed = False
     for p in sealed:
@@ -86,7 +94,9 @@ def run_verify():
             verify_receipt(p)
             any_sealed = True
     if not any_sealed:
-        print("(no sealed receipts found in experiments/ — nothing to verify)")
+        print("[FAIL] nenhum recibo selado encontrado em poc/ nem experiments/ — "
+              "verificacao vazia nao pode declarar sucesso")
+        FAILED.append("verify:none")
 
 
 if MODE in ("all", "battery"):
